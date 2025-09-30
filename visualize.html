@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Cheetah Optimization — Visualization</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #eef2f7;
+        text-align: center;
+        margin: 0;
+        padding: 0;
+      }
+      h2 {
+        margin-top: 20px;
+        color: #333;
+      }
+      #controls {
+        margin: 10px auto;
+      }
+      #controls button {
+        background: #4caf50;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        margin: 0 10px;
+        font-size: 16px;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: 0.3s;
+      }
+      #controls button:hover {
+        background: #45a049;
+      }
+      #info {
+        margin: 10px;
+        font-size: 18px;
+        display: flex;
+        justify-content: center;
+        gap: 30px;
+      }
+      #info div {
+        background: #fff;
+        padding: 10px 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      }
+      canvas {
+        background: #f7f7f7;
+        border: 2px solid #ccc;
+        display: block;
+        margin: 20px auto;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Cheetah Optimization Algorithm Visualization</h2>
+
+    <div id="info">
+      <div>Iteration: <span id="iter">0</span></div>
+    </div>
+
+    <div id="controls">
+      <button id="play">Play</button>
+      <button id="pause">Pause</button>
+    </div>
+
+    <canvas id="can" width="600" height="600"></canvas>
+
+    <script>
+      let data = null;
+      let iter = 0;
+      let playing = false;
+      const canvas = document.getElementById("can");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width,
+        h = canvas.height;
+
+      let bestTrail = [];
+
+      function drawFrame(it) {
+        ctx.clearRect(0, 0, w, h);
+        const frame = data.data[it];
+        const xmin = -5.12,
+          xmax = 5.12;
+
+        // background grid
+        ctx.fillStyle = "#f7f7f7";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "#ddd";
+        for (let i = 0; i <= 10; i++) {
+          ctx.beginPath();
+          ctx.moveTo((i * w) / 10, 0);
+          ctx.lineTo((i * w) / 10, h);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, (i * h) / 10);
+          ctx.lineTo(w, (i * h) / 10);
+          ctx.stroke();
+        }
+
+        // find best cheetah
+        let best = frame.pts[0];
+        for (let p of frame.pts) {
+          if (
+            p.fitness !== undefined &&
+            (best.fitness === undefined || p.fitness < best.fitness)
+          ) {
+            best = p;
+          }
+        }
+        bestTrail.push({ x: best.x, y: best.y });
+
+        // draw all cheetahs
+        for (let p of frame.pts) {
+          const sx = ((p.x - xmin) / (xmax - xmin)) * w;
+          const sy = h - ((p.y - xmin) / (xmax - xmin)) * h;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#ff8c00";
+          ctx.fill();
+        }
+
+        // draw trail of best so far
+        ctx.strokeStyle = "blue";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < bestTrail.length; i++) {
+          const sx = ((bestTrail[i].x - xmin) / (xmax - xmin)) * w;
+          const sy = h - ((bestTrail[i].y - xmin) / (xmax - xmin)) * h;
+          if (i == 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // draw best cheetah as large blue dot with glow
+        const sx = ((best.x - xmin) / (xmax - xmin)) * w;
+        const sy = h - ((best.y - xmin) / (xmax - xmin)) * h;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "blue";
+        ctx.shadowColor = "rgba(0,0,255,0.5)";
+        ctx.shadowBlur = 15;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // update UI
+        document.getElementById("iter").innerText = it + 1;
+        document.getElementById("fitness").innerText =
+          best.fitness !== undefined ? best.fitness.toFixed(4) : "?";
+      }
+
+      async function loadAndInit() {
+        const res = await fetch("trajectories.json");
+        data = await res.json();
+        drawFrame(0);
+      }
+
+      let playTimer = null;
+      function play() {
+        if (!data) return;
+        playing = true;
+        if (playTimer) clearInterval(playTimer);
+        playTimer = setInterval(() => {
+          if (iter < data.iterations - 1) {
+            iter++;
+            drawFrame(iter);
+          } else {
+            clearInterval(playTimer); // stop at last iteration
+          }
+        }, 100);
+      }
+      function pause() {
+        playing = false;
+        if (playTimer) clearInterval(playTimer);
+      }
+
+      document.getElementById("play").onclick = play;
+      document.getElementById("pause").onclick = pause;
+
+      loadAndInit();
+    </script>
+  </body>
+</html>
